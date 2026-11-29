@@ -1,0 +1,2 @@
+-- Catalog fields and scan actions are included in 20261126000000_init.
+-- This migration is retained as a no-op for migration-history compatibility.

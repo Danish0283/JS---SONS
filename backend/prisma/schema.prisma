@@ -1,0 +1,204 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UnitStatus {
+  IN_STOCK
+  SOLD
+  DEFECTIVE
+  RETURNED
+}
+
+enum ScanAction {
+  SELL
+  CLAIM
+  REPLACE
+  RETURN
+  CHECK
+  RESTOCK
+  PUBLIC_VERIFY
+}
+
+enum ItemType {
+  PRODUCT
+  PART
+  ACCESSORY
+}
+
+enum ClaimStatus {
+  OPEN
+  RESOLVED
+}
+
+model Admin {
+  id             String         @id @default(cuid())
+  username       String         @unique
+  passwordHash   String
+  active         Boolean        @default(true)
+  createdAt      DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime       @updatedAt @db.Timestamptz(3)
+  sessions       AdminSession[]
+  auditLogs      AuditLog[]
+  createdWorkers Worker[]       @relation("WorkerCreator")
+}
+
+model AdminSession {
+  id        String   @id @default(cuid())
+  tokenHash String   @unique
+  adminId   String
+  admin     Admin    @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([adminId, expiresAt])
+}
+
+model Worker {
+  id          String         @id @default(cuid())
+  name        String
+  phone       String         @unique
+  active      Boolean        @default(true)
+  createdById String?
+  createdBy   Admin?         @relation("WorkerCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  lastLoginAt DateTime?      @db.Timestamptz(3)
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime       @updatedAt @db.Timestamptz(3)
+  devices     WorkerDevice[]
+  scans       ScanLog[]
+  claims      Claim[]
+  auditLogs   AuditLog[]
+
+  @@index([name])
+  @@index([createdById, createdAt])
+}
+
+model WorkerDevice {
+  id         String    @id @default(cuid())
+  tokenHash  String    @unique
+  workerId   String
+  worker     Worker    @relation(fields: [workerId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime  @db.Timestamptz(3)
+  revokedAt  DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  lastSeenAt DateTime? @db.Timestamptz(3)
+  deviceInfo String?
+  userAgent  String?
+
+  @@index([workerId, revokedAt, expiresAt])
+}
+
+model Item {
+  id             String   @id @default(cuid())
+  name           String
+  sku            String   @unique
+  type           ItemType @default(PRODUCT)
+  category       String?
+  brand          String?
+  price          Decimal  @default(0) @db.Decimal(10, 2)
+  description    String?
+  warrantyMonths Int      @default(12)
+  imageUrl       String?
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+  units          Unit[]
+
+  @@index([active, name])
+}
+
+model Unit {
+  id                String     @id @default(cuid())
+  code              String     @unique
+  itemId            String
+  item              Item       @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  status            UnitStatus @default(IN_STOCK)
+  replacementOfId   String?    @unique
+  replacementOf     Unit?      @relation("UnitReplacement", fields: [replacementOfId], references: [id], onDelete: SetNull)
+  replacedBy        Unit?      @relation("UnitReplacement")
+  soldAt            DateTime?  @db.Timestamptz(3)
+  warrantyExpiresAt DateTime?  @db.Timestamptz(3)
+  customerName      String?
+  customerPhone     String?
+  customerAddress   String?
+  active            Boolean    @default(true)
+  createdAt         DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime   @updatedAt @db.Timestamptz(3)
+  scanLogs          ScanLog[]
+  claims            Claim[]
+
+  @@index([itemId, status])
+  @@index([status, warrantyExpiresAt])
+  @@index([createdAt])
+}
+
+model Claim {
+  id           String      @id @default(cuid())
+  unitId       String
+  unit         Unit        @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  workerId     String?
+  worker       Worker?     @relation(fields: [workerId], references: [id], onDelete: SetNull)
+  status       ClaimStatus @default(OPEN)
+  note         String?
+  resolvedAt   DateTime?   @db.Timestamptz(3)
+  resolvedById String?
+  createdAt    DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime    @updatedAt @db.Timestamptz(3)
+
+  @@index([status, createdAt])
+  @@index([unitId, status])
+}
+
+model ScanLog {
+  id              BigInt     @id @default(autoincrement()) @db.BigInt
+  workerId        String?
+  worker          Worker?    @relation(fields: [workerId], references: [id], onDelete: Restrict)
+  unitId          String?
+  unit            Unit?      @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  relatedUnitId   String?
+  clientEventId   String?
+  action          ScanAction
+  success         Boolean
+  message         String
+  note            String?
+  deviceInfo      String?
+  ip              String?
+  latitude        Float?
+  longitude       Float?
+  occurredAt      DateTime   @default(now()) @db.Timestamptz(3)
+  customerName    String?
+  customerPhone   String?
+  customerAddress String?
+  amount          Decimal?   @db.Decimal(10, 2)
+  saleBatchId     String?
+  createdAt       DateTime   @default(now()) @db.Timestamptz(3)
+
+  @@unique([workerId, clientEventId])
+  @@index([occurredAt, id])
+  @@index([unitId, occurredAt])
+  @@index([relatedUnitId, occurredAt])
+  @@index([action, success, occurredAt])
+  @@index([saleBatchId])
+}
+
+model AuditLog {
+  id         BigInt   @id @default(autoincrement()) @db.BigInt
+  adminId    String?
+  admin      Admin?   @relation(fields: [adminId], references: [id], onDelete: SetNull)
+  workerId   String?
+  worker     Worker?  @relation(fields: [workerId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([adminId, createdAt])
+  @@index([workerId, createdAt])
+}

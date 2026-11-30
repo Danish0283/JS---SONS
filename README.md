@@ -72,23 +72,25 @@ See each app's README for its local configuration and feature-specific notes.
 
 ## Production deployment
 
-The repository includes a Render Blueprint at `render.yaml`, a backend Dockerfile, and a GitHub Actions CI workflow.
+The repository includes a Render Blueprint at `render.yaml`, a backend Dockerfile, and a GitHub Actions CI workflow. GitHub Pages is not used to host either application: its current project page renders this README, and GitHub Pages cannot host the PostgreSQL-backed API.
 
-### Render / free-tier deployment
+### Render + Neon deployment
 
 1. Push this repository to GitHub.
-2. In Render, choose **New > Blueprint** and select the repository. Render creates the PostgreSQL database plus API, admin, and worker services.
-3. For `ADMIN_USERNAME` and `ADMIN_PASSWORD`, enter a private production username and a password of at least 12 characters. The password is stored only in Render environment variables and is never committed.
+2. Create a PostgreSQL project in [Neon](https://console.neon.tech/). Select a region close to Render's Oregon region, run Neon’s supplied connection string as the `DATABASE_URL` secret, and require TLS (`sslmode=require`).
+3. In Render, choose **New > Blueprint** and select this repository. The Blueprint creates the API, admin, and worker services. It generates an admin password and API session secret in Render; neither is stored in GitHub. The API service uses Render's paid Starter plan so migrations can run before deploy and the API does not sleep between requests.
 4. Set `CORS_ORIGINS` to the exact Render HTTPS URLs for the admin and worker services, for example:
 
    ```text
    https://js-sons-admin.onrender.com,https://js-sons-worker.onrender.com
    ```
 
-5. Deploy the blueprint. The API pre-deploy step applies migrations and seeds the configured admin and catalog.
-6. Redeploy the API after setting CORS. Redeploy static apps whenever `VITE_API_URL` or frontend code changes.
+5. Set the API's `DATABASE_URL` in Render to the Neon connection string, then deploy the Blueprint. The API pre-deploy step applies migrations and seeds the initial admin and catalog.
+6. After the first successful deployment, retrieve the generated `ADMIN_PASSWORD` from the API service's environment settings and sign in at the admin URL. Change it in Settings and save the new password securely. The seed does not overwrite that changed password on later deploys.
 
-The blueprint's API URL is `https://js-sons-api.onrender.com`; if Render assigns a different service name, update `VITE_API_URL` in both static services and `CORS_ORIGINS` in the API.
+The expected URLs are `https://js-sons-api.onrender.com`, `https://js-sons-admin.onrender.com`, and `https://js-sons-worker.onrender.com`. If Render assigns different URLs, update both static services' `VITE_API_URL` and the API's `CORS_ORIGINS`, then redeploy.
+
+Static sites can be hosted free. A production API and durable managed database are not reliably free: Render's free web services sleep while idle, and Render's free PostgreSQL expires after 30 days. Neon Free is suitable for evaluation, but use an appropriate paid Neon plan and backups for production customer/inventory data. Review current provider pricing before deployment.
 
 ### GitHub Actions
 
@@ -112,3 +114,7 @@ Frontends:
 - `VITE_API_URL` - exact HTTPS API origin, with no trailing slash
 
 No database password or session secret should be committed. Use the hosting provider's secret/environment-variable settings.
+
+### GitHub Pages URL
+
+The repository name uses three ASCII hyphens. Its Pages URL is `https://danish0283.github.io/JS---SONS/`; a URL containing an em dash (`JS—SONS`) is a different path and returns 404. Pages currently presents repository documentation only; deploy the two application frontends and API using the steps above.

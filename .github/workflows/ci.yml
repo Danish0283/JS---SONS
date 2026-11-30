@@ -31,7 +31,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: |
             backend/package-lock.json
@@ -40,6 +40,7 @@ jobs:
       - run: npm --prefix backend ci
       - run: npm --prefix admin-web ci
       - run: npm --prefix worker-web ci
+      - run: npm --prefix backend run prisma:generate
       - run: npm --prefix backend run prisma:migrate
       - run: npm --prefix backend test
       - run: npm --prefix backend run build

@@ -19,6 +19,7 @@ import type { AuthRequest } from "./types";
 const app = express();
 const api = express.Router();
 app.set("json replacer", (_key: string, value: unknown) => typeof value === "bigint" ? value.toString() : value);
+app.set("trust proxy", 1);
 const cookieBase = {
   httpOnly: true,
   secure: env.cookieSecure,
@@ -38,6 +39,10 @@ app.use(cors({
 app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 app.get("/health", (_req, res) => success(res, { status: "ok" }));
+app.get("/ready", asyncRoute(async (_req, res) => {
+  await prisma.$queryRaw`SELECT 1`;
+  success(res, { status: "ready" });
+}));
 
 const adminLoginLimit = rateLimit({
   windowMs: env.loginWindowMs,

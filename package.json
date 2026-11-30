@@ -5,6 +5,7 @@
     "dev:api": "npm --prefix backend run dev",
     "dev:admin": "npm --prefix admin-web run dev",
     "dev:worker": "npm --prefix worker-web run dev",
+    "setup:database": "npm --prefix backend run prisma:migrate && npm --prefix backend run seed",
     "build": "npm --prefix backend run build && npm --prefix admin-web run build && npm --prefix worker-web run build",
     "test": "npm --prefix backend test"
   }

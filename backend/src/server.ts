@@ -2,8 +2,8 @@ import app from "./app";
 import { prisma } from "./db";
 import { env } from "./settings";
 
-const server = app.listen(env.port, () => {
-  console.log(`API listening on port ${env.port}`);
+const server = app.listen(env.port, "0.0.0.0", () => {
+  console.log(`API listening on 0.0.0.0:${env.port}`);
 });
 
 async function shutdown() {

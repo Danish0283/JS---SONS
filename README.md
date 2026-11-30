@@ -39,7 +39,7 @@ Management suite for the JS & SONS RO business: a PostgreSQL-backed API, an owne
    Admin app: `http://localhost:5173`
    Worker PWA: `http://localhost:5174`
 
-For the prepared local environment, the seeded owner login is `admin` with password `ChangeMeNow123!`. Change this password from the Settings page after the first login.
+For a prepared local environment, set the owner credentials in `backend/.env` before running the seed. For production, set `ADMIN_USERNAME` and `ADMIN_PASSWORD` in the hosting provider. Change the password from the Settings page after the first login; subsequent deployments preserve the changed password.
 
 For production, build each app with `npm run build`, serve the two web app `dist` directories over HTTPS, and configure the API's CORS allow-list and secure cookie settings for the deployed origins. Camera access requires HTTPS in production; localhost is allowed for development.
 
@@ -69,3 +69,46 @@ npm test
 ```
 
 See each app's README for its local configuration and feature-specific notes.
+
+## Production deployment
+
+The repository includes a Render Blueprint at `render.yaml`, a backend Dockerfile, and a GitHub Actions CI workflow.
+
+### Render / free-tier deployment
+
+1. Push this repository to GitHub.
+2. In Render, choose **New > Blueprint** and select the repository. Render creates the PostgreSQL database plus API, admin, and worker services.
+3. For `ADMIN_USERNAME` and `ADMIN_PASSWORD`, enter a private production username and a password of at least 12 characters. The password is stored only in Render environment variables and is never committed.
+4. Set `CORS_ORIGINS` to the exact Render HTTPS URLs for the admin and worker services, for example:
+
+   ```text
+   https://js-sons-admin.onrender.com,https://js-sons-worker.onrender.com
+   ```
+
+5. Deploy the blueprint. The API pre-deploy step applies migrations and seeds the configured admin and catalog.
+6. Redeploy the API after setting CORS. Redeploy static apps whenever `VITE_API_URL` or frontend code changes.
+
+The blueprint's API URL is `https://js-sons-api.onrender.com`; if Render assigns a different service name, update `VITE_API_URL` in both static services and `CORS_ORIGINS` in the API.
+
+### GitHub Actions
+
+`.github/workflows/ci.yml` runs PostgreSQL migrations, backend integration tests, and all production builds on every push to `main` and every pull request.
+
+### Required production variables
+
+Backend:
+
+- `DATABASE_URL` - PostgreSQL connection string with TLS enabled
+- `SESSION_SECRET` - random 32+ character secret
+- `ADMIN_USERNAME`
+- `ADMIN_PASSWORD`
+- `CORS_ORIGINS` - exact HTTPS admin and worker origins
+- `COOKIE_SECURE=true`
+- `COOKIE_SAME_SITE=none`
+- `NODE_ENV=production`
+
+Frontends:
+
+- `VITE_API_URL` - exact HTTPS API origin, with no trailing slash
+
+No database password or session secret should be committed. Use the hosting provider's secret/environment-variable settings.

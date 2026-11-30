@@ -21,7 +21,7 @@ async function seed() {
   const passwordHash = await bcrypt.hash(password, 12);
   await prisma.admin.upsert({
     where: { username },
-    update: { passwordHash, active: true },
+    update: { active: true },
     create: { username, passwordHash },
   });
   for (const item of sampleItems) {
